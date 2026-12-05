@@ -3,9 +3,11 @@ import { FormsModule } from '@angular/forms';
 import {
   IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent,
   IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonList, IonItem,
-  IonCheckbox, IonButton, IonFab, IonFabButton, IonModal, IonInput, IonTextarea
+  IonCheckbox, IonButton, IonFab, IonFabButton, IonModal, IonInput,
+  IonTextarea, IonSelect, IonSelectOption, IonBadge
 } from '@ionic/angular/standalone';
 import { StorageService } from '../../services/storage.service';
+import { PrioridadTarea } from '../../models/foko.models';
 
 @Component({
   selector: 'app-tareas',
@@ -13,7 +15,8 @@ import { StorageService } from '../../services/storage.service';
   imports: [
     FormsModule, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle,
     IonContent, IonSearchbar, IonSegment, IonSegmentButton, IonLabel, IonList,
-    IonItem, IonCheckbox, IonButton, IonFab, IonFabButton, IonModal, IonInput, IonTextarea
+    IonItem, IonCheckbox, IonButton, IonFab, IonFabButton, IonModal, IonInput,
+    IonTextarea, IonSelect, IonSelectOption, IonBadge
   ],
   template: `
     <ion-header>
@@ -31,23 +34,28 @@ import { StorageService } from '../../services/storage.service';
       <ion-segment [value]="filtroEstado()" (ionChange)="filtroEstado.set($any($event).detail.value)">
         <ion-segment-button value="todas"><ion-label>Todas</ion-label></ion-segment-button>
         <ion-segment-button value="pendientes"><ion-label>Pendientes</ion-label></ion-segment-button>
-        <ion-segment-button value="completadas"><ion-label>Hechas</ion-label></ion-segment-button>
+        <ion-segment-button value="completadas"><ion-label>Completadas</ion-label></ion-segment-button>
       </ion-segment>
 
-      <ion-list>
+      <ion-list class="ion-margin-top">
         @for (tarea of tareasFiltradas(); track tarea.id) {
           <ion-item>
             <ion-checkbox slot="start" [checked]="tarea.completada" (ionChange)="storage.alternarEstadoTarea(tarea.id)"></ion-checkbox>
             <ion-label>
-              <h2>{{ tarea.titulo }}</h2>
-              <p>{{ tarea.descripcion }} | Vence: {{ tarea.fechaLimite }}</p>
+              <h2>
+                {{ tarea.titulo }}
+                <ion-badge [color]="colorPrioridad(tarea.prioridad)" class="ion-margin-start">
+                  {{ tarea.prioridad || 'Media' }}
+                </ion-badge>
+              </h2>
+              <p>{{ tarea.descripcion || 'Sin descripción' }} | Vence: {{ tarea.fechaLimite }}</p>
             </ion-label>
             <ion-button slot="end" fill="clear" color="danger" (click)="storage.eliminarTarea(tarea.id)">
               Eliminar
             </ion-button>
           </ion-item>
         } @empty {
-          <p class="ion-text-center">No hay tareas registradas en esta vista.</p>
+          <p class="ion-text-center ion-padding">No hay tareas registradas en esta vista.</p>
         }
       </ion-list>
 
@@ -67,13 +75,20 @@ import { StorageService } from '../../services/storage.service';
           </ion-header>
           <ion-content class="ion-padding">
             <ion-item>
-              <ion-input label="Título" labelPlacement="stacked" [(ngModel)]="nuevoTitulo"></ion-input>
+              <ion-input label="Título *" labelPlacement="stacked" placeholder="Ej. Entregar informe" [(ngModel)]="nuevoTitulo"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-select label="Prioridad" labelPlacement="stacked" [(ngModel)]="nuevaPrioridad">
+                <ion-select-option value="Alta">Alta</ion-select-option>
+                <ion-select-option value="Media">Media</ion-select-option>
+                <ion-select-option value="Baja">Baja</ion-select-option>
+              </ion-select>
             </ion-item>
             <ion-item>
               <ion-input label="Fecha límite" type="date" labelPlacement="stacked" [(ngModel)]="nuevaFecha"></ion-input>
             </ion-item>
             <ion-item>
-              <ion-textarea label="Descripción" labelPlacement="stacked" [(ngModel)]="nuevaDescripcion"></ion-textarea>
+              <ion-textarea label="Descripción" labelPlacement="stacked" placeholder="Detalles adicionales..." [(ngModel)]="nuevaDescripcion"></ion-textarea>
             </ion-item>
             <ion-button expand="block" class="ion-margin-top" (click)="guardarNuevaTarea()">Guardar Tarea</ion-button>
           </ion-content>
@@ -92,6 +107,7 @@ export class TareasPage {
   nuevoTitulo = '';
   nuevaFecha = '';
   nuevaDescripcion = '';
+  nuevaPrioridad: PrioridadTarea = 'Media';
 
   tareasFiltradas = computed(() => {
     const estado = this.filtroEstado();
@@ -102,17 +118,32 @@ export class TareasPage {
         estado === 'todas' ||
         (estado === 'pendientes' && !t.completada) ||
         (estado === 'completadas' && t.completada);
-      const cumpleTexto = !texto || t.titulo.toLowerCase().includes(texto);
+      const cumpleTexto =
+        !texto ||
+        t.titulo.toLowerCase().includes(texto) ||
+        (t.descripcion && t.descripcion.toLowerCase().includes(texto));
       return cumpleEstado && cumpleTexto;
     });
   });
 
+  colorPrioridad(prioridad?: PrioridadTarea): string {
+    if (prioridad === 'Alta') return 'danger';
+    if (prioridad === 'Baja') return 'success';
+    return 'warning';
+  }
+
   guardarNuevaTarea(): void {
     if (!this.nuevoTitulo.trim()) return;
-    this.storage.agregarTarea(this.nuevoTitulo, this.nuevaDescripcion, this.nuevaFecha || 'Sin fecha');
+    this.storage.agregarTarea(
+      this.nuevoTitulo,
+      this.nuevaDescripcion,
+      this.nuevaFecha || 'Sin fecha',
+      this.nuevaPrioridad
+    );
     this.nuevoTitulo = '';
     this.nuevaDescripcion = '';
     this.nuevaFecha = '';
+    this.nuevaPrioridad = 'Media';
     this.modalAbierto.set(false);
   }
 }
